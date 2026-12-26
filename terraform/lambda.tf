@@ -64,9 +64,12 @@ data "aws_iam_policy_document" "fn" {
   }
 
   statement {
-    sid       = "Write"
-    actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.data.arn}/${each.key == "ingest" ? "raw" : "published"}/*"]
+    sid     = "Write"
+    actions = ["s3:PutObject"]
+    resources = each.key == "ingest" ? ["${aws_s3_bucket.data.arn}/raw/*"] : [
+      "${aws_s3_bucket.data.arn}/published/*",
+      "${aws_s3_bucket.site.arn}/data/*",
+    ]
   }
 }
 
@@ -92,10 +95,13 @@ resource "aws_lambda_function" "fn" {
   source_code_hash = data.archive_file.code.output_base64sha256
 
   environment {
-    variables = {
-      DATA_BUCKET = aws_s3_bucket.data.id
-      PYTHONPATH  = "/var/task/src"
-    }
+    variables = merge(
+      {
+        DATA_BUCKET = aws_s3_bucket.data.id
+        PYTHONPATH  = "/var/task/src"
+      },
+      each.key == "publish" ? { SITE_BUCKET = aws_s3_bucket.site.id } : {},
+    )
   }
 
   lifecycle {

@@ -24,12 +24,15 @@ flowchart LR
     ingest -->|raw/ snapshot| build[CodeBuild<br/>dbt build + tests on DuckDB]
     build -->|builds/| publish[Lambda: publish]
     publish --> latest[(S3 published/<br/>latest.json)]
+    publish --> site[(S3 website data)]
+    site --> cdn[CloudFront] --> browser[Browser]
     ingest & build & publish -->|failure| email[Email alert]
 ```
 
 Step Functions runs the flow, and nothing is left running between runs.
 
 - **All or nothing.** Tables are copied into a new folder, then `latest.json` is switched to it. If any step fails, the previous version stays current.
+- **Website data.** The site's JSON files are replaced just before the switch, so an interrupted copy is repeated by the next run. Each page reads one file and never mixes two versions.
 - **Failed days retry themselves.** New data is judged against what was last published, so a snapshot whose build failed is picked up again the next day.
 - **Replay.** Snapshots are never overwritten. Starting the workflow with `{"raw_key": "raw/snapshot_date=.../....csv.gz"}` rebuilds from any of them.
 - **Alerts.** Failures send an email. An alarm covers the case where no run has succeeded for 26 hours.

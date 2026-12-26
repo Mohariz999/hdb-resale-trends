@@ -21,7 +21,9 @@ def test_uploads_tables_then_the_manifest_last():
     assert manifest["raw_rows"] == 130
     assert manifest["snapshot_date"] == "2026-12-26"
     assert manifest["tables"]["fct_sale_revisions"] == 0
-    assert len(s3.writes) == 8
+    assert len([key for key in s3.writes if "/tables/" in key]) == 7
+    assert "trends.json" in manifest["site"]
+    assert {f"builds/b1/site/{name}" for name in manifest["site"]} <= set(s3.objects)
     assert s3.writes[-1] == "builds/b1/manifest.json"
 
 
