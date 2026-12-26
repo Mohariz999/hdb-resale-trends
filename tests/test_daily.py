@@ -37,15 +37,18 @@ def finish_build(s3, result):
     """What the CodeBuild job leaves behind."""
     prefix = f"builds/{result['build_id']}"
     manifest = {"raw_key": result["raw_key"], "raw_rows": result["rows"], "tables": {"dim_town": 1, "dim_date": 2}}
+    manifest["site"] = ["trends.json", "sales/bedok.json"]
     s3.objects[f"{prefix}/manifest.json"] = json.dumps(manifest).encode()
     for table in manifest["tables"]:
         s3.objects[f"{prefix}/tables/{table}.parquet"] = b"parquet"
+    for name in manifest["site"]:
+        s3.objects[f"{prefix}/site/{name}"] = b"{}"
 
 
 def published(s3, source):
     result = ingest(s3, "b", TODAY, source)
     finish_build(s3, result)
-    publish(s3, "b", result, NOW)
+    publish(s3, "b", "site", result, NOW)
     return result
 
 
@@ -94,7 +97,7 @@ def test_replay_reads_the_stored_snapshot_and_the_next_daily_run_rebuilds():
     result = replay(s3, "b", old)
     assert result["raw_key"] == old and result["build_id"].startswith("2026-11-02-")
     finish_build(s3, result)
-    publish(s3, "b", result, NOW)
+    publish(s3, "b", "site", result, NOW)
     assert ingest(s3, "b", TODAY, Source())["changed"]
 
 
@@ -110,9 +113,10 @@ def test_latest_is_written_last():
     latest = json.loads(s3.objects["published/latest.json"])
     assert latest["path"] == f"published/{result['build_id']}/"
     assert f"{latest['path']}tables/dim_town.parquet" in s3.objects
+    assert s3.copies[-2:] == ["site/data/trends.json", "site/data/sales/bedok.json"]
 
 
-@pytest.mark.parametrize("damage", ["no manifest", "wrong rows", "missing table"])
+@pytest.mark.parametrize("damage", ["no manifest", "wrong rows", "missing table", "missing site file"])
 def test_incomplete_build_leaves_the_current_version_alone(damage):
     s3 = FakeS3()
     published(s3, Source())
@@ -124,8 +128,10 @@ def test_incomplete_build_leaves_the_current_version_alone(damage):
         del s3.objects[f"{prefix}/manifest.json"]
     elif damage == "wrong rows":
         result["rows"] += 1
-    else:
+    elif damage == "missing table":
         del s3.objects[f"{prefix}/tables/dim_date.parquet"]
+    else:
+        del s3.objects[f"{prefix}/site/sales/bedok.json"]
     with pytest.raises((PublishError, ClientError)):
-        publish(s3, "b", result, NOW)
+        publish(s3, "b", "site", result, NOW)
     assert s3.objects["published/latest.json"] == before

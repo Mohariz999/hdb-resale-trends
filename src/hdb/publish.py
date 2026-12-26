@@ -2,6 +2,10 @@
 
 Tables are copied to published/<build_id>/ first and published/latest.json is replaced last. That
 one write is the switch, so readers see either the old version or the new one, never a mix.
+
+The website's files are replaced in place just before the switch. If that stops halfway, latest.json
+still names the old version, so the next daily run rebuilds and copies them all again. Each page reads
+a single file, so no page mixes two versions.
 """
 
 import logging
@@ -18,7 +22,7 @@ class PublishError(RuntimeError):
     """The build is missing or does not match the snapshot it should come from."""
 
 
-def publish(s3, bucket: str, ingest: dict, now: datetime) -> dict:
+def publish(s3, bucket: str, site_bucket: str, ingest: dict, now: datetime) -> dict:
     build_id = ingest["build_id"]
     manifest = storage.read_json(s3, bucket, f"builds/{build_id}/manifest.json")
     if manifest is None:
@@ -31,6 +35,13 @@ def publish(s3, bucket: str, ingest: dict, now: datetime) -> dict:
             Bucket=bucket,
             Key=f"published/{build_id}/tables/{table}.parquet",
             CopySource={"Bucket": bucket, "Key": f"builds/{build_id}/tables/{table}.parquet"},
+        )
+
+    for name in manifest["site"]:
+        s3.copy_object(
+            Bucket=site_bucket,
+            Key=f"data/{name}",
+            CopySource={"Bucket": bucket, "Key": f"builds/{build_id}/site/{name}"},
         )
 
     latest = {
@@ -49,4 +60,5 @@ def publish(s3, bucket: str, ingest: dict, now: datetime) -> dict:
 def handler(event, context):
     import boto3
 
-    return publish(boto3.client("s3"), os.environ["DATA_BUCKET"], event, datetime.now(UTC))
+    env = os.environ
+    return publish(boto3.client("s3"), env["DATA_BUCKET"], env["SITE_BUCKET"], event, datetime.now(UTC))

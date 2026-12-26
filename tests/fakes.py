@@ -11,6 +11,7 @@ class FakeS3:
     def __init__(self, objects=None):
         self.objects = dict(objects or {})
         self.writes = []
+        self.copies = []
         self.stored = {key: self._time(i) for i, key in enumerate(self.objects)}  # in the order given
 
     @staticmethod
@@ -32,6 +33,7 @@ class FakeS3:
         if CopySource["Key"] not in self.objects:
             raise ClientError({"Error": {"Code": "NoSuchKey"}}, "CopyObject")
         self.objects[Key] = self.objects[CopySource["Key"]]
+        self.copies.append(f"{Bucket}/{Key}")
         self.writes.append(Key)
 
     def head_object(self, Bucket, Key):  # noqa: N803
@@ -45,5 +47,5 @@ class FakeS3:
     def download_file(self, Bucket, Key, path):  # noqa: N803
         Path(path).write_bytes(self.objects[Key])
 
-    def upload_file(self, path, Bucket, Key):  # noqa: N803
+    def upload_file(self, path, Bucket, Key, ExtraArgs=None):  # noqa: N803
         self.put_object(Bucket, Key, Path(path).read_bytes())

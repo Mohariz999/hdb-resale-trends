@@ -20,6 +20,9 @@ from hdb.build import Snapshot, build
 
 RAW_KEY = re.compile(r"raw/snapshot_date=(\d{4}-\d{2}-\d{2})/[^/]+\.csv\.gz")
 REVISIONS = "fct_sale_revisions"
+# Kept when the publish step copies the files to the website: browsers and CloudFront ask again after
+# five minutes, so new data shows up without clearing any cache.
+SITE_HEADERS = {"ContentType": "application/json", "CacheControl": "public, max-age=300"}
 
 
 def _day(raw_key: str) -> date:
@@ -65,6 +68,10 @@ def run(s3, bucket: str, raw_key: str, build_id: str) -> dict:
         prefix = f"builds/{build_id}"
         for path in sorted((work / "out" / "tables").glob("*.parquet")):
             s3.upload_file(str(path), bucket, f"{prefix}/tables/{path.name}")
+        site = work / "out" / "site"
+        manifest["site"] = sorted(path.relative_to(site).as_posix() for path in site.rglob("*.json"))
+        for name in manifest["site"]:
+            s3.upload_file(str(site / name), bucket, f"{prefix}/site/{name}", ExtraArgs=SITE_HEADERS)
         storage.write_json(s3, bucket, f"{prefix}/manifest.json", manifest)
     return manifest
 

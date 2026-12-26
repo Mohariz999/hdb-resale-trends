@@ -1,5 +1,5 @@
 # Lets the main branch of this repository deploy code without stored AWS keys. The role can only
-# replace the code bundle and the two Lambdas' code; infrastructure changes stay with Terraform.
+# replace the code bundle, the two Lambdas' code and the website's pages; infrastructure changes stay with Terraform.
 
 # One provider exists per account; another project created it.
 data "aws_iam_openid_connect_provider" "github" {
@@ -42,6 +42,18 @@ data "aws_iam_policy_document" "deploy" {
     sid       = "UpdateLambdaCode"
     actions   = ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration", "lambda:GetFunction"]
     resources = [for f in aws_lambda_function.fn : f.arn]
+  }
+  statement {
+    sid       = "UploadSite"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.site.arn}/*"]
+  }
+  # The website's data only comes from builds that passed.
+  statement {
+    sid       = "NeverTouchSiteData"
+    effect    = "Deny"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.site.arn}/data/*"]
   }
 }
 

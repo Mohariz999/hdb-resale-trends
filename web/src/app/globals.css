@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Chart colours are a colour-blind-checked set, used in this order. Text never uses them. */
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --band: #ffcdb8;
+  --band-ink: #2b1510;
+  --ink: #191919;
+  --muted: #5f5f5f;
+  --line: #e3e3e3;
+  --wash: #f6f3f1;
+  --accent: #b3361b;
+  --bar: #257de0;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --wall: #fffaf6;
+  --wall-shade: #eedfd6;
+  --brick: #c9502f;
+  --corridor: #6b4a40;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #161313;
+    --surface: #191919;
+    --band: #4b2419;
+    --band-ink: #ffe9df;
+    --ink: #efefef;
+    --muted: #a5a09e;
+    --line: #353030;
+    --wash: #231e1d;
+    --accent: #ff9b7c;
+    --bar: #338ced;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --wall: #d9c6bc;
+    --wall-shade: #b59d92;
+    --brick: #a83f23;
+    --corridor: #4a322b;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-band: var(--band);
+  --color-band-ink: var(--band-ink);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-wash: var(--wash);
+  --color-accent: var(--accent);
+  --color-bar: var(--bar);
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink font-sans text-base antialiased;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility wrap {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+}
+
+@utility field {
+  @apply h-11 rounded-lg border border-line bg-surface px-3 text-base text-ink;
+}

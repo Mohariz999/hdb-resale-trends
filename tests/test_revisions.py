@@ -38,7 +38,7 @@ class Days:
             "sha256": build_id,
             "source_updated_at": build_id,
         }
-        publish(self.s3, "b", ingest, datetime(2026, 1, 1, tzinfo=UTC))
+        publish(self.s3, "b", "site", ingest, datetime(2026, 1, 1, tzinfo=UTC))
         self.manifest = manifest
         return self.revisions(build_id)
 
