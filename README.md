@@ -2,7 +2,7 @@
 
 A batch pipeline on Singapore HDB resale transactions. It downloads the full dataset from data.gov.sg, checks it, and builds a tested star schema and a monthly price table with dbt and DuckDB.
 
-**Status:** the local pipeline works. The AWS deployment, daily schedule and website are in progress.
+**Status:** the pipeline runs daily on AWS. Revision tracking and the website are in progress.
 
 **Data:** [Resale flat prices based on registration date from Jan 2017 onwards](https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view), 247,694 transactions on 26 Dec 2026.
 
@@ -13,6 +13,26 @@ A batch pipeline on Singapore HDB resale transactions. It downloads the full dat
 3. **Build** (`dbt/`): one staging view does all the casting. On top sit a fact table, four dimensions and `mart_monthly_town_prices`, with one row per month, town and flat type.
 4. **Test**: 32 data tests cover keys, relationships, accepted values, positive prices, and that no sale is lost between raw and the mart.
 5. **Export**: tables are written to Parquet only if every test passes.
+
+## On AWS
+
+```mermaid
+flowchart LR
+    schedule[EventBridge Scheduler<br/>06:00 SGT] --> ingest[Lambda: ingest<br/>new data? passes the checks?]
+    ingest -->|no change| done[Stop]
+    ingest -->|raw/ snapshot| build[CodeBuild<br/>dbt build + tests on DuckDB]
+    build -->|builds/| publish[Lambda: publish]
+    publish --> latest[(S3 published/<br/>latest.json)]
+    ingest & build & publish -->|failure| email[Email alert]
+```
+
+Step Functions runs the flow, and nothing is left running between runs.
+
+- **All or nothing.** Tables are copied into a new folder, then `latest.json` is switched to it. If any step fails, the previous version stays current.
+- **Failed days retry themselves.** New data is judged against what was last published, so a snapshot whose build failed is picked up again the next day.
+- **Replay.** Snapshots are never overwritten. Starting the workflow with `{"raw_key": "raw/snapshot_date=.../....csv.gz"}` rebuilds from any of them.
+- **Alerts.** Failures send an email. An alarm covers the case where no run has succeeded for 26 hours.
+- **Deploys.** Infrastructure is in `terraform/` and applied by hand after a reviewed plan. Pushes to `main` deploy code through GitHub Actions with short-lived credentials.
 
 ## Design decisions
 
