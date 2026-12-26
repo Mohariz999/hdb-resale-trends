@@ -32,7 +32,7 @@ resource "aws_s3_object" "code" {
 
   # GitHub Actions replaces the bundle on every deploy.
   lifecycle {
-    ignore_changes = [source, source_hash]
+    ignore_changes = [source, source_hash, tags_all]
   }
 }
 
