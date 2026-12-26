@@ -1,12 +1,32 @@
 # HDB Resale Trends
 
-A batch pipeline on Singapore HDB resale transactions. It downloads the full dataset from data.gov.sg, checks it, and builds a tested star schema and a monthly price table with dbt and DuckDB.
+[![CI](https://github.com/Mohariz999/hdb-resale-trends/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohariz999/hdb-resale-trends/actions/workflows/ci.yml)
+
+A website for looking up HDB resale prices in Singapore since 2017, and the daily pipeline behind it. The pipeline downloads the full dataset from data.gov.sg, checks it, and builds a tested star schema and a monthly price table with dbt and DuckDB on AWS.
 
 **Website:** https://dywajpdycm26l.cloudfront.net
 
-**Status:** the pipeline runs daily on AWS and updates the website.
+**Stack:** Python, dbt, DuckDB, AWS (Step Functions, Lambda, CodeBuild, S3, CloudFront), Terraform, GitHub Actions, Next.js
 
 **Data:** [Resale flat prices based on registration date from Jan 2017 onwards](https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view), 247,694 transactions on 26 Dec 2026.
+
+## Findings
+
+Median resale prices from the 26 Dec 2026 snapshot. "Past 12 months" is Dec 2025 to Nov 2026.
+
+| Flat type | 2017 | Past 12 months | Since 2017 | Past year |
+|---|---:|---:|---:|---:|
+| 3-room | $301,888 | $440,000 | +46% | -1.1% |
+| 4-room | $408,000 | $630,000 | +54% | +0.2% |
+| 5-room | $478,000 | $745,000 | +56% | +1.4% |
+| Executive | $600,000 | $915,000 | +53% | +2.2% |
+
+- **Prices have levelled off.** The quarterly 4-room median stayed near $400,000 from 2017 to early 2020 and reached $632,800 in Q2 2025. It has been between $625,000 and $633,000 since.
+- **Million-dollar sales are still rising.** They were 0.2% of sales in 2017 (46), 6.4% in 2025 (1,593) and 8.2% in 2026 to 26 Dec (2,107).
+- **Towns moved very differently.** Since 2017 the 4-room median rose 72% in Sembawang and 71% in Toa Payoh, but 21% in Marine Parade, where only 37 were sold in the past 12 months.
+- **The most expensive town costs about twice the cheapest.** The 4-room median is $1,160,000 in the Central Area and $530,000 in Jurong West.
+
+These are medians of whatever was sold. They are not adjusted for flat age, remaining lease or inflation, so part of any change comes from the mix of flats.
 
 ## How it works
 
@@ -40,6 +60,19 @@ Step Functions runs the flow, and nothing is left running between runs.
 - **Alerts.** Failures send an email. An alarm covers the case where no run has succeeded for 26 hours.
 - **Deploys.** Infrastructure is in `terraform/` and applied by hand after a reviewed plan. Pushes to `main` deploy code through GitHub Actions with short-lived credentials.
 
+## Results
+
+Measured on 26 Dec 2026 with the full dataset.
+
+| Check | Result |
+|---|---|
+| Run on AWS, from a stored snapshot to updated website data | 47 seconds |
+| Run when the source has not changed | stops after 2 seconds |
+| Sales and monthly medians recalculated in plain Python from the CSV | 247,694 sales and 13,595 monthly rows, no differences |
+| Changes planted in a test snapshot to test revision tracking | 260 of 260 found |
+| Renamed column, and an unknown flat type | both runs failed, published data unchanged, alert sent |
+| Website data on AWS compared with a local build | all 247,694 sales match |
+
 ## Revision tracking
 
 The source only shows the current state: it has no transaction IDs, no change dates and no record of corrections. `fct_sale_revisions` builds that record by comparing each day's snapshot with the one before.
@@ -64,6 +97,12 @@ The source only shows the current state: it has no transaction IDs, no change da
 - **Raw is all text.** A malformed value cannot break the load, and all casting is in one model.
 - **Exact rounding.** DuckDB divides decimals as floating point, which rounds some half cents the wrong way. Prices per sqm are calculated in whole cents instead.
 - **Identical rows are kept.** The source has no transaction ID, so two identical rows may be two real sales.
+
+## Limits
+
+- Revision tracking starts from the 26 Dec 2026 snapshot. Earlier corrections cannot be recovered.
+- If a run stops while copying the website's files, some pages can show newer data than others until the next run.
+- Sales are dated by registration month, not by the day the price was agreed.
 
 ## Run it locally
 
