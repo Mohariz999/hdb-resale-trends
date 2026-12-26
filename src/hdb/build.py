@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import duckdb
 
 from hdb.contract import COLUMNS
+from hdb.site import write_site_data
 
 DBT_DIR = Path(__file__).resolve().parents[2] / "dbt"
 TABLES = [
@@ -91,6 +92,7 @@ def build(
     raw_rows = load_raw(db_path, current, previous, history)
     run_dbt(db_path, has_history=history is not None)
     manifest = {"snapshot_date": current.day.isoformat(), "raw_rows": raw_rows, "tables": export(db_path, out)}
+    write_site_data(db_path, out / "site")
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

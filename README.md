@@ -2,7 +2,7 @@
 
 A batch pipeline on Singapore HDB resale transactions. It downloads the full dataset from data.gov.sg, checks it, and builds a tested star schema and a monthly price table with dbt and DuckDB.
 
-**Status:** the pipeline runs daily on AWS. The website is in progress.
+**Status:** the pipeline runs daily on AWS. The website runs locally and is not hosted yet.
 
 **Data:** [Resale flat prices based on registration date from Jan 2017 onwards](https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view), 247,694 transactions on 26 Dec 2026.
 
@@ -13,7 +13,7 @@ A batch pipeline on Singapore HDB resale transactions. It downloads the full dat
 3. **Build** (`dbt/`): one staging view does all the casting. On top sit a fact table, four dimensions and `mart_monthly_town_prices`, with one row per month, town and flat type.
 4. **Test**: data tests cover keys, relationships, accepted values, positive prices, and that no sale is lost between raw and the mart.
 5. **Compare**: the snapshot is compared with the previous one to find sales that were added, removed or changed.
-6. **Export**: tables are written to Parquet only if every test passes.
+6. **Export**: tables are written to Parquet, and the website's data to JSON, only if every test passes.
 
 ## On AWS
 
@@ -45,6 +45,14 @@ The source only shows the current state: it has no transaction IDs, no change da
 - **Every build checks the sum:** yesterday's rows + added - removed must equal today's rows.
 - **No gaps or repeats.** The history and the snapshot it was compared against are published together with the tables. After a failed day the next build compares across the gap, and replaying an old snapshot logs nothing.
 
+## Website
+
+`web/` is a Next.js site exported to static files. It compares median prices across up to four towns or flat types, ranks the 26 towns, and has a page per town for searching past sales by block and street.
+
+- **Data is separate from the site.** `src/hdb/site.py` writes one `trends.json` (119 KB gzipped) and one sales file per town (up to 122 KB gzipped). The browser fetches them, so a daily update does not need a new build of the site.
+- **Unfinished periods are marked.** The current month or quarter is drawn as a dashed line, and the 12-month figures use complete months only.
+- **Views can be shared.** The selection is kept in the address bar.
+
 ## Design decisions
 
 - **Full snapshots, not increments.** The whole dataset is one 24.5 MB CSV and builds in seconds. A full rebuild also picks up corrections to older months.
@@ -66,4 +74,13 @@ To build from a downloaded CSV:
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m hdb.build --csv data/raw/resale.csv
+```
+
+To run the website on that build (needs Node.js 24 or later):
+
+```bash
+cd web
+npm ci
+npm run data
+npm run dev
 ```
