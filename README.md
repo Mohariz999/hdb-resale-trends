@@ -2,7 +2,9 @@
 
 A batch pipeline on Singapore HDB resale transactions. It downloads the full dataset from data.gov.sg, checks it, and builds a tested star schema and a monthly price table with dbt and DuckDB.
 
-**Status:** the pipeline runs daily on AWS. The website runs locally and is not hosted yet.
+**Website:** https://dywajpdycm26l.cloudfront.net
+
+**Status:** the pipeline runs daily on AWS and updates the website.
 
 **Data:** [Resale flat prices based on registration date from Jan 2017 onwards](https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view), 247,694 transactions on 26 Dec 2026.
 
