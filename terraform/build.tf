@@ -1,5 +1,5 @@
 # CodeBuild runs the dbt build: it starts a small machine, runs buildspec.yml and stops.
-# The caller sets RAW_KEY and BUILD_ID for each run.
+# The state machine sets RAW_KEY and BUILD_ID for each run.
 
 locals {
   root = abspath("${path.root}/..")
@@ -29,6 +29,11 @@ resource "aws_s3_object" "code" {
   key         = "code/source.zip"
   source      = data.archive_file.code.output_path
   source_hash = data.archive_file.code.output_sha256
+
+  # GitHub Actions replaces the bundle on every deploy.
+  lifecycle {
+    ignore_changes = [source, source_hash]
+  }
 }
 
 resource "aws_cloudwatch_log_group" "build" {

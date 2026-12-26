@@ -37,3 +37,20 @@ jobs:
         working-directory: terraform
       - run: terraform validate
         working-directory: terraform
+
+  # Ships code only. Skipped until the AWS_DEPLOY_ROLE repository variable is set.
+  deploy:
+    needs: [python, terraform]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AWS_DEPLOY_ROLE != ''
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ap-southeast-2
+      - run: scripts/deploy.sh

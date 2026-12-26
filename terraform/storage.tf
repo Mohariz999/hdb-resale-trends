@@ -1,6 +1,7 @@
 # One private bucket:
 #   raw/     every accepted snapshot, gzipped and never overwritten
-#   builds/  Parquet tables and a manifest per build
+#   builds/  output of every build, kept 30 days
+#   published/  tables that passed, and latest.json, which names the current version
 #   code/    the source CodeBuild runs
 
 locals {
