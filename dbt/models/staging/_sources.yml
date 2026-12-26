@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: resale_transactions
+        description: >
+          One full data.gov.sg snapshot (Jan 2017 onwards), loaded unchanged by hdb.build.
+          Every column is text.
+        columns:
+          - name: month
+            description: "Registration month, e.g. 2024-01"
+          - name: town
+          - name: flat_type
+          - name: block
+          - name: street_name
+          - name: storey_range
+          - name: floor_area_sqm
+          - name: flat_model
+          - name: lease_commence_date
+          - name: remaining_lease
+            description: "Text like '61 years 04 months'"
+          - name: resale_price
+          - name: snapshot_date
+            description: The day the snapshot was downloaded (Singapore time).

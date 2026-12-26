@@ -1,0 +1,11 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - pip install --quiet -r requirements.txt
+  build:
+    commands:
+      - PYTHONPATH=src python -m hdb.runner

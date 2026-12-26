@@ -1,0 +1,10 @@
+# DuckDB runs inside the dbt process, so there is no server and no password.
+# hdb.build sets DUCKDB_PATH and loads the raw table before calling dbt.
+hdb_resale:
+  target: build
+  outputs:
+    build:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/hdb.duckdb') }}"
+      schema: analytics
+      threads: 4
