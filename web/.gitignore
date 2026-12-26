@@ -40,9 +40,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# written by the Next.js CLI
-/AGENTS.md
-/CLAUDE.md
-
 # copied from the pipeline output for local development
 /public/data

@@ -98,7 +98,8 @@ def _town_sales(con, town: str) -> dict:
         select strftime(month_start, '%Y-%m'), flat_type, block, street_name, storey_min || '-' || storey_max,
                floor_area_sqm::double, flat_model, remaining_lease_months, resale_price::double
         from s where area = ?
-        order by month_start desc, street_name, block, storey_min, resale_price
+        order by month_start desc, street_name, block, storey_min, resale_price,
+                 floor_area_sqm, remaining_lease_months, flat_type, flat_model  -- same file from the same data
         """,
         [town],
     ).fetchall()
