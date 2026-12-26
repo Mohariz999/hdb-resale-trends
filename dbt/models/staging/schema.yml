@@ -54,3 +54,6 @@ models:
         description: resale_price / floor_area_sqm, rounded to 2 dp. Compares flats of different sizes.
       - name: snapshot_date
         description: The day the source snapshot was downloaded (Singapore time).
+
+  - name: stg_previous_transactions
+    description: The previous snapshot, cleaned by the same SQL as the current one.

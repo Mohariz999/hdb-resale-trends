@@ -67,6 +67,18 @@ data "aws_iam_policy_document" "build" {
     actions   = ["s3:GetObject", "s3:GetObjectVersion"]
     resources = ["${aws_s3_bucket.data.arn}/code/*", "${aws_s3_bucket.data.arn}/raw/*"]
   }
+  # The previous version: its baseline snapshot and the revisions found so far.
+  statement {
+    sid       = "ReadPublished"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.data.arn}/published/*"]
+  }
+  # Without ListBucket, S3 answers 403 instead of 404 when nothing is published yet.
+  statement {
+    sid       = "TellMissingFromForbidden"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.data.arn]
+  }
   statement {
     sid       = "WriteBuilds"
     actions   = ["s3:PutObject", "s3:AbortMultipartUpload"]

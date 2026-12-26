@@ -5,14 +5,14 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from hdb.build import build
+from hdb.build import Snapshot, build
 
 SAMPLE = Path(__file__).parent / "fixtures" / "sample.csv"
 DAY = date(2026, 12, 26)
 
 
 def run(tmp_path, csv_path):
-    return build(csv_path, tmp_path / "out", DAY, tmp_path / "db" / "hdb.duckdb")
+    return build(Snapshot(csv_path, DAY), tmp_path / "out", tmp_path / "db" / "hdb.duckdb")
 
 
 def test_sample_builds_and_exports(tmp_path):

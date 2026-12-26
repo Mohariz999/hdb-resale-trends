@@ -51,8 +51,29 @@ resource "aws_sfn_state_machine" "daily" {
         }
         TimeoutSeconds = 1800
         ResultPath     = null
-        Catch          = local.on_failure
-        Next           = "Publish"
+        Catch = concat(
+          [{ ErrorEquals = ["States.TaskFailed"], ResultPath = "$.failure", Next = "ReadBuildFailure" }],
+          local.on_failure,
+        )
+        Next = "Publish"
+      }
+      # CodeBuild reports a failure as a page of JSON. Pick out the link to the log for the email.
+      ReadBuildFailure = {
+        Type       = "Pass"
+        Parameters = { "Build.$" = "States.StringToJson($.failure.Cause)" }
+        ResultPath = "$.details"
+        Next       = "SendBuildAlert"
+      }
+      SendBuildAlert = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::sns:publish"
+        Parameters = {
+          TopicArn    = aws_sns_topic.alerts.arn
+          Subject     = "HDB resale pipeline failed: build or data tests"
+          "Message.$" = "States.Format('The build or one of its data tests failed. The published data was not changed.\n\nSnapshot: {}\nRun: {}\n\nThe log shows which test failed (search for FAIL):\n{}', $.raw_key, $$.Execution.Name, $.details.Build.Build.Logs.DeepLink)"
+        }
+        ResultPath = null
+        Next       = "Failed"
       }
       Publish = {
         Type     = "Task"
