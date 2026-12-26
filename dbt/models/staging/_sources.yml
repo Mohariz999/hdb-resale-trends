@@ -24,3 +24,10 @@ sources:
           - name: resale_price
           - name: snapshot_date
             description: The day the snapshot was downloaded (Singapore time).
+
+      - name: previous_transactions
+        description: >
+          The snapshot to compare with, in the same shape. When there is nothing to compare
+          (first build, or a replay) it is a copy of the current snapshot, so no revisions are found.
+      - name: revision_history
+        description: Revisions found by earlier builds. Only exists when an earlier build published some.

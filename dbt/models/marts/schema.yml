@@ -142,3 +142,33 @@ models:
         description: Sum of price per sqm, so months can be rolled up into a correct yearly average.
       - name: avg_price_per_sqm
         description: Average price per sqm for the month.
+
+  - name: fct_sale_revisions
+    description: >
+      Every difference found between consecutive snapshots since tracking began, one row per sale.
+      The source has no transaction ID. A removed and an added sale count as one "changed" sale when
+      they describe the same flat type, block, storey band, size and month, and no other removed or
+      added sale does. Anything ambiguous stays as "removed" plus "added".
+    columns:
+      - name: revision_date
+        description: Date of the snapshot in which the difference first appeared.
+        data_tests:
+          - not_null
+      - name: compared_with
+        description: Date of the snapshot before it.
+        data_tests:
+          - not_null
+      - name: change_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['added', 'removed', 'changed']
+      - name: months_late
+        description: For added sales, whole months between the registration month and revision_date. 0 is the current month.
+      - name: resale_price
+        description: Price now, or the last known price for a removed sale.
+      - name: previous_resale_price
+        description: Price before the change. Only set for changed sales.
+      - name: previous_remaining_lease_months
+        description: Remaining lease before the change. Only set for changed sales.

@@ -2,7 +2,7 @@
 
 A batch pipeline on Singapore HDB resale transactions. It downloads the full dataset from data.gov.sg, checks it, and builds a tested star schema and a monthly price table with dbt and DuckDB.
 
-**Status:** the pipeline runs daily on AWS. Revision tracking and the website are in progress.
+**Status:** the pipeline runs daily on AWS. The website is in progress.
 
 **Data:** [Resale flat prices based on registration date from Jan 2017 onwards](https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view), 247,694 transactions on 26 Dec 2026.
 
@@ -11,8 +11,9 @@ A batch pipeline on Singapore HDB resale transactions. It downloads the full dat
 1. **Check** (`src/hdb/contract.py`): stops if the columns changed, history is missing, the latest month is stale, or the row count fell by more than 1%.
 2. **Load**: the CSV goes into a new DuckDB file with every column as text.
 3. **Build** (`dbt/`): one staging view does all the casting. On top sit a fact table, four dimensions and `mart_monthly_town_prices`, with one row per month, town and flat type.
-4. **Test**: 32 data tests cover keys, relationships, accepted values, positive prices, and that no sale is lost between raw and the mart.
-5. **Export**: tables are written to Parquet only if every test passes.
+4. **Test**: data tests cover keys, relationships, accepted values, positive prices, and that no sale is lost between raw and the mart.
+5. **Compare**: the snapshot is compared with the previous one to find sales that were added, removed or changed.
+6. **Export**: tables are written to Parquet only if every test passes.
 
 ## On AWS
 
@@ -33,6 +34,16 @@ Step Functions runs the flow, and nothing is left running between runs.
 - **Replay.** Snapshots are never overwritten. Starting the workflow with `{"raw_key": "raw/snapshot_date=.../....csv.gz"}` rebuilds from any of them.
 - **Alerts.** Failures send an email. An alarm covers the case where no run has succeeded for 26 hours.
 - **Deploys.** Infrastructure is in `terraform/` and applied by hand after a reviewed plan. Pushes to `main` deploy code through GitHub Actions with short-lived credentials.
+
+## Revision tracking
+
+The source only shows the current state: it has no transaction IDs, no change dates and no record of corrections. `fct_sale_revisions` builds that record by comparing each day's snapshot with the one before.
+
+- **Added** sales include how many months late they were registered. **Removed** sales keep their last known price.
+- **Changed** means a new price or remaining lease on a sale that otherwise matches exactly. This is only claimed when the match is one to one; anything ambiguous stays as one removed and one added sale.
+- **Typed values are compared, not text**, so reformatted numbers and reordered rows do not count.
+- **Every build checks the sum:** yesterday's rows + added - removed must equal today's rows.
+- **No gaps or repeats.** The history and the snapshot it was compared against are published together with the tables. After a failed day the next build compares across the gap, and replaying an old snapshot logs nothing.
 
 ## Design decisions
 
