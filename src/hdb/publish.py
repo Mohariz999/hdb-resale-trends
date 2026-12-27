@@ -1,13 +1,10 @@
 """Publish Lambda: make a finished build the current version.
 
-Tables are copied to published/<build_id>/ first and published/latest.json is replaced last. That
-one write is the switch, so readers see either the old version or the new one, never a mix.
-
-The website's files are replaced in place just before the switch. If that stops halfway, latest.json
-still names the old version, so the next daily run rebuilds and copies them all again. Each page reads
-a single file, so no page mixes two versions.
+Copy all tables and website files to fresh paths before switching either pointer. The public
+pointer goes first so a failed switch leaves the private baseline available for the next retry.
 """
 
+import json
 import logging
 import os
 from datetime import UTC, datetime
@@ -37,21 +34,31 @@ def publish(s3, bucket: str, site_bucket: str, ingest: dict, now: datetime) -> d
             CopySource={"Bucket": bucket, "Key": f"builds/{build_id}/tables/{table}.parquet"},
         )
 
+    site_prefix = f"data/versions/{build_id}/"
     for name in manifest["site"]:
         s3.copy_object(
             Bucket=site_bucket,
-            Key=f"data/{name}",
+            Key=f"{site_prefix}{name}",
             CopySource={"Bucket": bucket, "Key": f"builds/{build_id}/site/{name}"},
         )
 
     latest = {
         **manifest,
         "rows": ingest["rows"],
+        "monthly_rows": ingest.get("monthly_rows"),
         "sha256": ingest["sha256"],
         "source_updated_at": ingest["source_updated_at"],
         "published_at": now.isoformat(timespec="seconds"),
         "path": f"published/{build_id}/",
+        "site_prefix": site_prefix,
     }
+    s3.put_object(
+        Bucket=site_bucket,
+        Key="data/current.json",
+        Body=json.dumps({"build_id": build_id}).encode(),
+        ContentType="application/json",
+        CacheControl="public, max-age=300",
+    )
     storage.write_json(s3, bucket, storage.LATEST_KEY, latest)
     log.info("published %s with %s rows", build_id, ingest["rows"])
     return {"build_id": build_id}

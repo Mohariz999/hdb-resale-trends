@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fetchSiteData } from "./site-data";
 
 type State<T> = { url: string; data: T | null; failed: boolean };
 
@@ -11,8 +12,7 @@ export function useJson<T>(url: string): { data: T | null; failed: boolean; retr
 
   useEffect(() => {
     const abort = new AbortController();
-    fetch(url, { signal: abort.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
+    fetchSiteData<T>(url, abort.signal)
       .then((data: T) => setState({ url, data, failed: false }))
       .catch(() => {
         if (!abort.signal.aborted) setState({ url, data: null, failed: true });

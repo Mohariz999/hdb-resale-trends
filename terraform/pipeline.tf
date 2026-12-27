@@ -1,5 +1,5 @@
 # Daily run: ingest -> (new data?) -> build and test -> publish. Any failure sends an email and
-# leaves the published version as it was.
+# keeps incomplete builds out of the public and private pointers.
 
 locals {
   state_machine_arn = "arn:aws:states:${local.region}:${local.account_id}:stateMachine:${local.name}"
@@ -88,7 +88,7 @@ resource "aws_sfn_state_machine" "daily" {
         Parameters = {
           TopicArn    = aws_sns_topic.alerts.arn
           Subject     = "HDB resale pipeline failed"
-          "Message.$" = "States.Format('The published data was not changed.\n\nRun: {}\nError: {}\n\nDetails: {}', $$.Execution.Name, $.failure.Error, $.failure.Cause)"
+          "Message.$" = "States.Format('Check the execution history. If publishing failed, the website and tables may point to different complete builds.\n\nRun: {}\nError: {}\n\nDetails: {}', $$.Execution.Name, $.failure.Error, $.failure.Cause)"
         }
         ResultPath = null
         Next       = "Failed"

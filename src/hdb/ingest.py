@@ -12,6 +12,7 @@ import logging
 import os
 import re
 from datetime import date, datetime
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from hdb import contract, datagov, storage
@@ -26,8 +27,9 @@ def _result(raw_key: str, summary: contract.Summary, day: date, source_updated_a
     return {
         "changed": True,
         "raw_key": raw_key,
-        "build_id": f"{day}-{summary.sha256[:12]}",
+        "build_id": f"{day}-{uuid4().hex}",
         "rows": summary.rows,
+        "monthly_rows": summary.monthly_rows,
         "sha256": summary.sha256,
         "source_updated_at": source_updated_at,
     }
@@ -47,16 +49,24 @@ def ingest(s3, bucket: str, today: date, source=datagov) -> dict:
     published = storage.read_json(s3, bucket, storage.LATEST_KEY) or {}
 
     source_updated_at = source.last_updated()
-    if source_updated_at == published.get("source_updated_at"):
+    # Upgrade a legacy publication once, even if the source hasn't changed.
+    versioned = "site_prefix" in published
+    if versioned and source_updated_at == published.get("source_updated_at"):
         log.info("no update since %s", source_updated_at)
         return {"changed": False}
 
     body = source.download()
-    if hashlib.sha256(body).hexdigest() == published.get("sha256"):
+    if versioned and hashlib.sha256(body).hexdigest() == published.get("sha256"):
         log.info("updated at %s, but the content is the same", source_updated_at)
         return {"changed": False}
 
-    summary = contract.check(body, today, published.get("rows"))
+    previous_months = published.get("monthly_rows")
+    if previous_months is None and published.get("raw_key"):
+        # Older manifests have only the total. Recover the baseline once from the saved CSV.
+        key = published["raw_key"]
+        previous = gzip.decompress(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
+        previous_months = contract.check(previous, date.fromisoformat(published["snapshot_date"])).monthly_rows
+    summary = contract.check(body, today, published.get("rows"), previous_months)
     raw_key = f"raw/snapshot_date={today}/{summary.sha256[:12]}.csv.gz"
     created = storage.put_if_absent(s3, bucket, raw_key, gzip.compress(body, mtime=0))
     log.info("%s rows, %s %s", summary.rows, "saved" if created else "already had", raw_key)
