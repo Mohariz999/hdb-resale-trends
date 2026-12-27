@@ -30,7 +30,7 @@ These are medians of whatever was sold. They are not adjusted for flat age, rema
 
 ## How it works
 
-1. **Check** (`src/hdb/contract.py`): stops if the columns changed, history is missing, the latest month is stale, or the row count fell by more than 1%.
+1. **Check** (`src/hdb/contract.py`): stops on changed columns, missing months, stale data, a total row drop over 1% or a drop over 20% in any previously published month. A new month can start with no sales.
 2. **Load**: the CSV goes into a new DuckDB file with every column as text.
 3. **Build** (`dbt/`): one staging view does all the casting. On top sit a fact table, four dimensions and `mart_monthly_town_prices`, with one row per month, town and flat type.
 4. **Test**: data tests cover keys, relationships, accepted values, positive prices, and that no sale is lost between raw and the mart.
@@ -53,8 +53,8 @@ flowchart LR
 
 Step Functions runs the flow, and nothing is left running between runs.
 
-- **All or nothing.** Tables are copied into a new folder, then `latest.json` is switched to it. If any step fails, the previous version stays current.
-- **Website data.** The site's JSON files are replaced just before the switch, so an interrupted copy is repeated by the next run. Each page reads one file and never mixes two versions.
+- **Versioned builds.** Each build gets a new ID, including replays of the same CSV. Tables and website files are copied into fresh folders before either pointer changes.
+- **Website data.** The browser reads `data/current.json` to select a complete set of files under `data/versions/<build_id>/`. An interrupted copy leaves the previous version visible. The first daily run after upgrading creates the pointer even if the source is unchanged. Local exports use the original paths.
 - **Failed days retry themselves.** New data is judged against what was last published, so a snapshot whose build failed is picked up again the next day.
 - **Replay.** Snapshots are never overwritten. Starting the workflow with `{"raw_key": "raw/snapshot_date=.../....csv.gz"}` rebuilds from any of them.
 - **Alerts.** Failures send an email. An alarm covers the case where no run has succeeded for 26 hours.
@@ -101,7 +101,7 @@ The source only shows the current state: it has no transaction IDs, no change da
 ## Limits
 
 - Revision tracking starts from the 26 Dec 2026 snapshot. Earlier corrections cannot be recovered.
-- If a run stops while copying the website's files, some pages can show newer data than others until the next run.
+- The website pointer is updated before `published/latest.json`. A failure between those writes can leave the website ahead of the tables until the next successful run. Browsers and CloudFront cache the public pointer for five minutes.
 - Sales are dated by registration month, not by the day the price was agreed.
 
 ## Run it locally

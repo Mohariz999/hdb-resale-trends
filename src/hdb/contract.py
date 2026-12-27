@@ -8,6 +8,7 @@ import csv
 import hashlib
 import io
 import re
+from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import date
 
@@ -26,6 +27,7 @@ COLUMNS = [
 ]
 FIRST_MONTH = "2017-01"
 MAX_ROW_DROP = 0.01  # corrections can remove a few sales; losing over 1% means a broken file
+MAX_MONTH_DROP = 0.20
 MAX_MONTHS_BEHIND = 2
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 
@@ -40,6 +42,7 @@ class Summary:
     first_month: str
     last_month: str
     sha256: str
+    monthly_rows: dict[str, int]
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -50,7 +53,9 @@ def _month_number(month: str) -> int:
     return int(year) * 12 + int(number)
 
 
-def check(body: bytes, today: date, previous_rows: int | None = None) -> Summary:
+def check(
+    body: bytes, today: date, previous_rows: int | None = None, previous_months: dict[str, int] | None = None
+) -> Summary:
     """Return a summary of the snapshot, or raise ContractError."""
     reader = csv.reader(io.StringIO(body.decode("utf-8-sig"), newline=""))
     header = next(reader, None)
@@ -58,11 +63,11 @@ def check(body: bytes, today: date, previous_rows: int | None = None) -> Summary
         raise ContractError(f"columns changed: expected {COLUMNS}, got {header}")
 
     rows = 0
-    months = set()
+    months = Counter()
     for line, row in enumerate(reader, start=2):
         if len(row) != len(COLUMNS):
             raise ContractError(f"line {line} has {len(row)} fields, expected {len(COLUMNS)}")
-        months.add(row[0])
+        months[row[0]] += 1
         rows += 1
 
     if not rows:
@@ -77,7 +82,17 @@ def check(body: bytes, today: date, previous_rows: int | None = None) -> Summary
     behind = _month_number(f"{today:%Y-%m}") - _month_number(last)
     if behind > MAX_MONTHS_BEHIND or behind < 0:
         raise ContractError(f"latest month is {last}, but today is {today}")
+    # A new month may have no registrations yet. Once seen, it must remain present.
+    end = max(last, max(previous_months or {}, default=last))
+    for number in range(_month_number(first), _month_number(end) + 1):
+        year, month = divmod(number - 1, 12)
+        label = f"{year:04d}-{month + 1:02d}"
+        if label not in months:
+            raise ContractError(f"missing month {label}")
     if previous_rows and rows < previous_rows * (1 - MAX_ROW_DROP):
         raise ContractError(f"row count fell from {previous_rows} to {rows}")
+    for label, count in (previous_months or {}).items():
+        if months[label] < count * (1 - MAX_MONTH_DROP):
+            raise ContractError(f"{label} row count fell from {count} to {months[label]}")
 
-    return Summary(rows, first, last, hashlib.sha256(body).hexdigest())
+    return Summary(rows, first, last, hashlib.sha256(body).hexdigest(), dict(months))

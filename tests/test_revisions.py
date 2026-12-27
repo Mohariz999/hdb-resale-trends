@@ -29,7 +29,7 @@ class Days:
         return key
 
     def publish(self, key: str) -> list[tuple]:
-        build_id = key.split("=")[1][:10]
+        build_id = f"build-{len(self.s3.writes)}"
         manifest = run(self.s3, "b", key, build_id)
         ingest = {
             "build_id": build_id,
